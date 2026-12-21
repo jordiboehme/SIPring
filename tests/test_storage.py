@@ -21,6 +21,8 @@ def storage():
 
     # Cleanup
     os.unlink(temp_path)
+    if os.path.exists(f"{temp_path}.lock"):
+        os.unlink(f"{temp_path}.lock")
 
 
 def test_create_config(storage):

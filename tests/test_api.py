@@ -211,3 +211,18 @@ def test_dashboard_renders_config_cards(client):
     assert response.status_code == 200
     assert 'data-config-card' in response.text
     assert 'data-ring-badge' in response.text
+
+
+def test_clone_keeps_the_overlap_behavior(client):
+    """A clone rings the same way as the original."""
+    created = client.post("/api/configs", json={
+        "name": "Front door",
+        "sip_user": "**610",
+        "sip_server": "192.168.1.100",
+        "caller_name": "Door",
+        "overlap_behavior": "extend",
+    }).json()
+
+    clone = client.post(f"/api/configs/{created['id']}/clone").json()
+
+    assert clone["overlap_behavior"] == "extend"

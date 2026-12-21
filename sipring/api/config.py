@@ -135,6 +135,7 @@ async def clone_config(id_or_slug: str, request: Request):
         caller_name=config.caller_name,
         caller_user=config.caller_user,
         ring_duration=config.ring_duration,
+        overlap_behavior=config.overlap_behavior,
         local_port=config.local_port,
         enabled=config.enabled,
     )
