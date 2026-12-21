@@ -12,12 +12,12 @@
 </div>
 
 <!-- Filters -->
-<div class="card" style="margin-bottom: var(--space-5);">
+<div class="card mb-6">
     <div class="card-body">
         <form id="eventFilters" class="filter-bar" onsubmit="filterEvents(); return false;">
             <div class="filter-group">
                 <label class="form-label" for="filter-range">Time Range</label>
-                <select id="filter-range" class="form-control" style="width: auto; min-width: 140px;">
+                <select id="filter-range" class="form-control">
                     <option value="24h"{% if filter_range == '24h' %} selected{% endif %}>Last 24 hours</option>
                     <option value="7d"{% if filter_range == '7d' %} selected{% endif %}>Last 7 days</option>
                     <option value="30d"{% if filter_range == '30d' %} selected{% endif %}>Last 30 days</option>
@@ -26,7 +26,7 @@
             </div>
             <div class="filter-group">
                 <label class="form-label" for="filter-config">Configuration</label>
-                <select id="filter-config" class="form-control" style="width: auto; min-width: 160px;">
+                <select id="filter-config" class="form-control">
                     <option value="">All configs</option>
                     {% for config in configs %}
                     <option value="{{ config.id }}"{% if filter_config_id == config.id|string %} selected{% endif %}>{{ config.name }}</option>
@@ -35,7 +35,7 @@
             </div>
             <div class="filter-group">
                 <label class="form-label" for="filter-result">Result</label>
-                <select id="filter-result" class="form-control" style="width: auto; min-width: 130px;">
+                <select id="filter-result" class="form-control">
                     <option value="">All results</option>
                     <option value="completed"{% if filter_result == 'completed' %} selected{% endif %}>Completed</option>
                     <option value="cancelled"{% if filter_result == 'cancelled' %} selected{% endif %}>Cancelled</option>
@@ -47,18 +47,13 @@
             </div>
             <div class="filter-group">
                 <label class="form-label" for="filter-type">Type</label>
-                <select id="filter-type" class="form-control" style="width: auto; min-width: 110px;">
+                <select id="filter-type" class="form-control">
                     <option value="">All types</option>
                     <option value="ring"{% if filter_trigger_type == 'ring' %} selected{% endif %}>Ring</option>
                     <option value="test"{% if filter_trigger_type == 'test' %} selected{% endif %}>Test</option>
                 </select>
             </div>
-            <div class="filter-group" style="align-self: flex-end;">
-                <button type="submit" class="btn btn-primary btn-sm">
-                    <svg><use href="#icon-eye"></use></svg>
-                    Apply
-                </button>
-            </div>
+            <button type="submit" class="btn btn-primary">Apply</button>
         </form>
     </div>
 </div>
@@ -66,7 +61,7 @@
 {% if events %}
 <!-- Events Table -->
 <div class="card">
-    <div class="table-wrapper">
+    <div class="table-wrapper" role="region" aria-label="Events" tabindex="0">
         <table class="table">
             <thead>
                 <tr>
@@ -81,8 +76,8 @@
             <tbody>
                 {% for event in events %}
                 <tr>
-                    <td style="white-space: nowrap;"><time datetime="{{ event.timestamp|isoformat }}">{{ event.timestamp|datetime }} UTC</time></td>
-                    <td>{{ event.config_name }}</td>
+                    <td class="cell-nowrap"><time datetime="{{ event.timestamp|isoformat }}">{{ event.timestamp|datetime }} UTC</time></td>
+                    <td class="cell-name">{{ event.config_name }}</td>
                     <td>
                         {% if event.result %}
                         <span class="badge {{ event.result|badge }}">{{ event.result }}</span>
@@ -94,16 +89,12 @@
                         {% if event.duration_actual is not none %}
                         {{ "%.1f"|format(event.duration_actual) }}s
                         {% else %}
-                        {{ event.duration }}s
+                        {{ event.duration|seconds }}s
                         {% endif %}
                     </td>
-                    <td style="font-family: var(--font-mono, monospace); font-size: var(--text-xs);">{{ event.source_ip or '-' }}</td>
+                    <td class="cell-mono">{{ event.source_ip or '-' }}</td>
                     <td>
-                        {% if event.trigger_type == 'test' %}
-                        <span class="badge badge-info">test</span>
-                        {% else %}
-                        <span class="badge badge-success">ring</span>
-                        {% endif %}
+                        <span class="badge badge-neutral">{{ 'test' if event.trigger_type == 'test' else 'ring' }}</span>
                     </td>
                 </tr>
                 {% endfor %}
@@ -114,11 +105,11 @@
 
 <!-- Pagination -->
 {% if total > limit %}
-<div class="pagination" style="display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-4);">
-    <span style="font-size: var(--text-sm); color: var(--text-secondary);">
+<div class="pagination">
+    <span>
         Showing {{ offset + 1 }}&ndash;{{ [offset + limit, total]|min }} of {{ total }} events
     </span>
-    <div style="display: flex; gap: var(--space-2);">
+    <div class="pagination-buttons">
         {% if offset > 0 %}
         <button class="btn btn-secondary btn-sm" onclick="loadPage({{ [offset - limit, 0]|max }})">
             <svg><use href="#icon-arrow-left"></use></svg>
@@ -128,13 +119,13 @@
         {% if offset + limit < total %}
         <button class="btn btn-secondary btn-sm" onclick="loadPage({{ offset + limit }})">
             Next
-            <svg style="transform: rotate(180deg);"><use href="#icon-arrow-left"></use></svg>
+            <svg class="icon-flip"><use href="#icon-arrow-left"></use></svg>
         </button>
         {% endif %}
     </div>
 </div>
 {% elif total > 0 %}
-<div style="margin-top: var(--space-4); font-size: var(--text-sm); color: var(--text-secondary);">
+<div class="pagination">
     {{ total }} event{{ 's' if total != 1 else '' }} total
 </div>
 {% endif %}

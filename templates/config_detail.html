@@ -10,7 +10,7 @@
         <div class="flex items-center gap-3 mt-2">
             <span class="badge badge-info" data-ring-badge {% if not is_ringing %}hidden{% endif %}>
                 <span class="status-dot status-dot-info pulse"></span>
-                Ringing ({{ ring_state }})
+                Ringing
             </span>
             <span data-idle-badge {% if is_ringing %}hidden{% endif %}>
                 {% if config.enabled %}
@@ -44,7 +44,7 @@
     <div class="card-body">
         <!-- Configuration Details -->
         <div class="detail-section">
-            <div class="detail-section-title">Configuration</div>
+            <h2 class="detail-section-title">Configuration</h2>
             <div class="property-grid">
                 <div class="property-item">
                     <div class="property-label">SIP Target</div>
@@ -56,7 +56,7 @@
                 </div>
                 <div class="property-item">
                     <div class="property-label">Ring Duration</div>
-                    <div class="property-value">{{ config.ring_duration }} seconds</div>
+                    <div class="property-value">{{ config.ring_duration|seconds }} seconds</div>
                 </div>
                 <div class="property-item">
                     <div class="property-label">Local Port</div>
@@ -67,13 +67,13 @@
 
         <!-- URLs Section -->
         <div class="detail-section">
-            <div class="detail-section-title">Trigger URLs</div>
+            <h2 class="detail-section-title">Trigger URLs</h2>
 
             <div class="url-section">
                 <div class="url-label">Ring URL</div>
                 <div class="code-box">
                     <code>{{ ring_url }}</code>
-                    <button class="btn-copy" data-action="copy" data-copy-text="{{ ring_url }}" title="Copy URL">
+                    <button class="btn-copy" data-action="copy" data-copy-text="{{ ring_url }}" title="Copy URL" aria-label="Copy URL">
                         <svg><use href="#icon-copy"></use></svg>
                     </button>
                 </div>
@@ -83,7 +83,7 @@
                 <div class="url-label">Cancel URL</div>
                 <div class="code-box">
                     <code>{{ cancel_url }}</code>
-                    <button class="btn-copy" data-action="copy" data-copy-text="{{ cancel_url }}" title="Copy URL">
+                    <button class="btn-copy" data-action="copy" data-copy-text="{{ cancel_url }}" title="Copy URL" aria-label="Copy URL">
                         <svg><use href="#icon-copy"></use></svg>
                     </button>
                 </div>
@@ -93,7 +93,7 @@
         {% if config.last_ring_at %}
         <!-- Last Ring Section -->
         <div class="detail-section">
-            <div class="detail-section-title">Last Ring</div>
+            <h2 class="detail-section-title">Last Ring</h2>
             <div class="property-grid">
                 <div class="property-item">
                     <div class="property-label">Time</div>
@@ -111,7 +111,7 @@
 
         <!-- Metadata Section -->
         <div class="detail-section mb-0">
-            <div class="detail-section-title">Metadata</div>
+            <h2 class="detail-section-title">Metadata</h2>
             <div class="property-grid">
                 <div class="property-item">
                     <div class="property-label">Configuration ID</div>
@@ -135,7 +135,7 @@
 <!-- Action Bar -->
 <div class="action-bar">
     <div class="action-bar-left">
-        <button class="btn btn-success" data-action="test" data-config-id="{{ config.id }}">
+        <button class="btn btn-secondary" data-action="test" data-config-id="{{ config.id }}">
             <svg><use href="#icon-test"></use></svg>
             Test (3s)
         </button>
