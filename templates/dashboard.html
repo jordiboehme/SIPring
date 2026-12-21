@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - SIPring{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Ring Configurations</h1>
+        <p class="page-subtitle">Manage your SIP ring triggers</p>
+    </div>
+    <div class="page-actions">
+        <a href="/config/new" class="btn btn-primary">
+            <svg><use href="#icon-plus"></use></svg>
+            New Configuration
+        </a>
+    </div>
+</div>
+
+<!-- Stats Grid -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Total Configurations</div>
+        <div class="stat-value">{{ configs|length }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Active Rings</div>
+        <div class="stat-value has-pulse">
+            <span data-active-count>{{ active_count }}</span>
+            {% if active_count > 0 %}
+            <span class="status-dot status-dot-success pulse"></span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if active_count > 0 %}
+<div class="alert alert-info">
+    <svg><use href="#icon-bell"></use></svg>
+    <div class="alert-content">
+        <div class="alert-message">{{ active_count }} ring{% if active_count > 1 %}s{% endif %} currently active</div>
+    </div>
+</div>
+{% endif %}
+
+{% if configs %}
+<!-- Config Cards Grid -->
+<div class="card-grid">
+    {% for item in configs %}
+    <div class="card" data-config-card data-config-id="{{ item.config.id }}">
+        <div class="card-header">
+            <div class="card-header-left">
+                <span class="card-title">{{ item.config.name }}</span>
+                <span class="badge badge-info" data-ring-badge {% if not item.is_ringing %}hidden{% endif %}>
+                    <span class="status-dot status-dot-info pulse"></span>
+                    Ringing
+                </span>
+                <span data-idle-badge {% if item.is_ringing %}hidden{% endif %}>
+                    {% if item.config.enabled %}
+                    <span class="badge badge-success">
+                        <span class="status-dot status-dot-success"></span>
+                        Enabled
+                    </span>
+                    {% else %}
+                    <span class="badge badge-warning">
+                        <span class="status-dot status-dot-warning"></span>
+                        Disabled
+                    </span>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="card-actions">
+                <button class="btn btn-primary btn-sm" data-action="ring" data-url="{{ item.ring_url }}">
+                    <svg><use href="#icon-bell"></use></svg>
+                    Ring
+                </button>
+                <button class="btn btn-secondary btn-sm" data-action="cancel"
+                        data-url="{{ item.cancel_url }}"
+                        {% if not item.is_ringing %}hidden{% endif %}>
+                    <svg><use href="#icon-stop"></use></svg>
+                    Cancel
+                </button>
+                <button class="btn btn-secondary btn-sm" data-action="test" data-config-id="{{ item.config.id }}">
+                    <svg><use href="#icon-test"></use></svg>
+                    Test
+                </button>
+            </div>
+        </div>
+
+        <div class="card-body">
+            <div class="config-info">
+                <div class="config-info-row">
+                    <span class="config-info-label">Target:</span>
+                    <span>{{ item.config.sip_user }}@{{ item.config.sip_server }}:{{ item.config.sip_port }}</span>
+                </div>
+                <div class="config-info-row">
+                    <span class="config-info-label">Caller:</span>
+                    <span>{{ item.config.caller_name }}</span>
+                </div>
+                <div class="config-info-row">
+                    <span class="config-info-label">Duration:</span>
+                    <span>{{ item.config.ring_duration }}s</span>
+                </div>
+            </div>
+
+            <div class="url-section">
+                <div class="url-label">Ring URL</div>
+                <div class="code-box">
+                    <code>{{ item.ring_url }}</code>
+                    <button class="btn-copy" data-action="copy" data-copy-text="{{ item.ring_url }}" title="Copy URL">
+                        <svg><use href="#icon-copy"></use></svg>
+                    </button>
+                </div>
+            </div>
+
+            {% if item.config.last_ring_at %}
+            <div class="config-timestamp">
+                Last ring: <time datetime="{{ item.config.last_ring_at|isoformat }}">{{ item.config.last_ring_at|datetime }} UTC</time>
+                {% if item.config.last_ring_status %}
+                ({{ item.config.last_ring_status }})
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="card-footer">
+            <a href="/config/{{ item.config.slug or item.config.id }}" class="btn btn-ghost btn-sm">
+                <svg><use href="#icon-eye"></use></svg>
+                View
+            </a>
+            <a href="/config/{{ item.config.slug or item.config.id }}/edit" class="btn btn-ghost btn-sm">
+                <svg><use href="#icon-edit"></use></svg>
+                Edit
+            </a>
+            <button class="btn btn-ghost btn-sm" data-action="clone" data-config-id="{{ item.config.id }}">
+                <svg><use href="#icon-clone"></use></svg>
+                Clone
+            </button>
+            <button class="btn btn-ghost btn-sm text-error" data-action="delete" data-config-id="{{ item.config.id }}" data-config-name="{{ item.config.name }}">
+                <svg><use href="#icon-trash"></use></svg>
+                Delete
+            </button>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<!-- Empty State -->
+<div class="card">
+    <div class="empty-state">
+        <svg><use href="#icon-inbox"></use></svg>
+        <h2 class="empty-state-title">No configurations yet</h2>
+        <p class="empty-state-message">Create your first ring configuration to get started.</p>
+        <a href="/config/new" class="btn btn-primary">
+            <svg><use href="#icon-plus"></use></svg>
+            Create Configuration
+        </a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

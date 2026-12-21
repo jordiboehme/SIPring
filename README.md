@@ -33,11 +33,13 @@ The web interface will be available at `http://localhost:8080`
 
 ### Manual Installation
 
+You need [Rust](https://rustup.rs) and Linux or macOS.
+
 ```bash
 git clone https://github.com/jordiboehme/sipring.git
 cd sipring
-pip install -e .
-python -m sipring
+cargo build --release
+SIPRING_DATA_DIR=./data ./target/release/sipring
 ```
 
 ## Usage
@@ -118,6 +120,7 @@ curl -X DELETE http://localhost:8080/api/configs/front-door
 | Variable            | Default | Description                                                          |
 | ------------------- | ------- | -------------------------------------------------------------------- |
 | `SIPRING_DATA_DIR`  | `/data` | Directory for storing configuration                                  |
+| `SIPRING_HOST`      | `0.0.0.0` | Address the HTTP server listens on                                 |
 | `SIPRING_PORT`      | `8080`  | HTTP server port                                                     |
 | `SIPRING_BASE_URL`  | -       | External URL for reverse proxy (e.g., `https://sipring.example.com`) |
 | `SIPRING_SIP_HOST`  | -       | External IP/hostname for SIP headers (for NAT/proxy setups)          |
@@ -125,6 +128,7 @@ curl -X DELETE http://localhost:8080/api/configs/front-door
 | `SIPRING_USERNAME`  | -       | Basic auth username (optional)                                       |
 | `SIPRING_PASSWORD`  | -       | Basic auth password (optional)                                       |
 | `SIPRING_EVENT_RETENTION_DAYS` | `90` | Days to keep event history (0 = keep forever)             |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Reverse proxies that may set `X-Forwarded-For` and `X-Forwarded-Proto` (addresses, networks or `*`) |
 
 When basic auth is configured, the web UI and the /api endpoints require it. The /ring endpoints stay open by design so trigger devices (doorbell buttons, home automation) work without credentials.
 
@@ -175,27 +179,28 @@ Full API documentation is available at `http://localhost:8080/docs` (Swagger UI)
 ### Running Tests
 
 ```bash
-pip install -e ".[dev]"
-pytest tests/ -v
+cargo test
 ```
 
 ### Project Structure
 
 ```
 sipring/
-├── sipring/
-│   ├── main.py          # FastAPI application
-│   ├── config.py        # Settings
-│   ├── models.py        # Pydantic models
-│   ├── storage.py       # JSON file storage
-│   ├── ring_manager.py  # Active call management
-│   ├── sip/             # SIP protocol implementation
-│   ├── api/             # API endpoints
-│   └── templates/       # Web UI templates
+├── src/
+│   ├── main.rs          # Start, shutdown and health check
+│   ├── settings.rs      # Settings from environment variables
+│   ├── http.rs, http/   # Routes, login and JSON API
+│   ├── pages.rs         # Web UI
+│   ├── rings.rs         # Active calls
+│   ├── sip.rs, sip/     # SIP protocol implementation
+│   ├── storage.rs       # Config file
+│   ├── events.rs        # Event log
+│   ├── models.rs        # Stored data
+│   └── check.rs         # Input checks
+├── templates/, static/  # Web UI files, built into the program
+├── assets/              # API description
 ├── docker/
-│   ├── Dockerfile
-│   └── docker-compose.yml
-└── tests/
+└── tests/               # Tests with a fake phone
 ```
 
 ## Troubleshooting
@@ -209,6 +214,10 @@ sipring/
 ### Caller ID not showing
 
 The caller name and number are carried in the SIP From header (display name and user part). Set "Caller SIP User" to the number your phone's local phonebook expects (e.g. #107#1) so name and ringtone assignments match. SIPring deliberately sends no P-Asserted-Identity or Remote-Party-ID headers: Gigaset bases prefer those over the From header and fail to display a caller number from them.
+
+### Running without root
+
+The container runs as root, because the data directories of older installations belong to root. If you want another user, change the owner of the data directory first and then set `user: "65532"` in your compose file.
 
 ### Docker networking issues
 

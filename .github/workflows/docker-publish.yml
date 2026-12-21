@@ -10,37 +10,50 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      matrix:
-        # Oldest supported version, the version in the Docker image and the latest
-        python-version: ['3.11', '3.13', '3.14']
-
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python-version }}
+      # The runner has rustup, rust-toolchain.toml selects the version
+      - name: Install Rust
+        run: rustup toolchain install
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt -e '.[dev]'
+      - name: Cache the build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Check the format
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Run tests
-        run: python -m pytest
+        run: cargo test --locked
+
+      - name: Check licenses and known vulnerabilities
+        uses: EmbarkStudios/cargo-deny-action@70f81531115945ba6eb6b941ec9d39d063438eb9 # v2.1.2
 
   build-and-push:
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
       contents: read
       packages: write
@@ -51,11 +64,28 @@ jobs:
         with:
           persist-credentials: false
 
+      # Only to start the images below, the build itself needs no emulation
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Start the image on every platform
+        run: |
+          for platform in linux/amd64 linux/arm64 linux/arm/v7; do
+            echo "== $platform"
+            docker buildx build --platform "$platform" --file docker/Dockerfile --tag sipring-test --load .
+            id=$(docker run --detach --platform "$platform" sipring-test)
+            ok=""
+            for _ in $(seq 30); do
+              if docker exec "$id" /usr/local/bin/sipring healthcheck; then ok=1; break; fi
+              sleep 1
+            done
+            docker logs "$id"
+            docker rm --force "$id" >/dev/null
+            [ -n "$ok" ] || exit 1
+          done
 
       - name: Log in to Container Registry
         if: github.event_name != 'pull_request'
