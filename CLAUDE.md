@@ -47,7 +47,7 @@ SIPring is a Docker-based SIP phone ringing service for triggering alerts (doorb
 
 2. **FastAPI**: Chosen for async support and auto API docs at `/docs`.
 
-3. **JSON Storage**: Human-readable, NFS-compatible, simple backup. File locking with `fcntl.flock` for multi-node safety.
+3. **JSON Storage**: Human-readable, NFS-compatible, simple backup. Every change holds `fcntl.flock` on a separate `<file>.lock` for the whole read-change-write cycle and replaces the file in one step, so several nodes can share one data directory. A damaged config file is never overwritten.
 
 4. **Docker Networking**: Must use `network_mode: host` for SIP UDP to work correctly - SIP requires the source IP to match what the phone sees.
 
@@ -112,7 +112,7 @@ python poc_sip.py --wait-answer
 
 1. **No AI Attribution in Commits**: Do not include "Co-Authored-By: Claude" or similar AI mentions in git commits.
 
-2. **GitHub Releases for Version Changes**: When changing the version, create a GitHub release after pushing the commit.
+2. **GitHub Releases for Version Changes**: When changing the version, write `release-notes/v<version>.md` in the same commit (format: `release-notes/README.md`), push the tag after CI is green and create the GitHub release from that file.
 
 ## Learnings
 

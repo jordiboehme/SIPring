@@ -1,6 +1,7 @@
 """Async SIP client for making ring calls."""
 
 import asyncio
+import errno
 import logging
 import socket
 from dataclasses import dataclass
@@ -133,6 +134,24 @@ class SIPClient:
 
     async def _connect(self) -> None:
         """Initialize UDP transport."""
+        loop = asyncio.get_event_loop()
+        try:
+            self._transport, self._protocol = await loop.create_datagram_endpoint(
+                SIPProtocol,
+                local_addr=(self._bind_host, self.local_port),
+            )
+        except OSError as e:
+            if e.errno != errno.EADDRINUSE:
+                raise
+            # Another ring uses this port right now, so take any free one
+            logger.info(f"Local port {self.local_port} is in use, using a free port")
+            self._transport, self._protocol = await loop.create_datagram_endpoint(
+                SIPProtocol,
+                local_addr=(self._bind_host, 0),
+            )
+
+        # The phone answers to the port in the headers, so use the real one
+        port = self._transport.get_extra_info("sockname")[1]
         self._msg_builder = SIPMessage(
             target_user=self.target_user,
             target_host=self.target_host,
@@ -140,16 +159,10 @@ class SIPClient:
             caller_name=self.caller_name,
             caller_user=self.caller_user,
             local_host=self.local_host,
-            local_port=self.local_port,
+            local_port=port,
             user_agent=self.user_agent,
         )
-
-        loop = asyncio.get_event_loop()
-        self._transport, self._protocol = await loop.create_datagram_endpoint(
-            SIPProtocol,
-            local_addr=(self._bind_host, self.local_port),
-        )
-        logger.info(f"SIP client bound to {self._bind_host}:{self.local_port}, advertising {self.local_host}:{self.local_port}")
+        logger.info(f"SIP client bound to {self._bind_host}:{port}, advertising {self.local_host}:{port}")
 
     async def _close(self) -> None:
         """Close transport."""
@@ -169,6 +182,17 @@ class SIPClient:
         """ACK a non-2xx final response so the peer stops retransmitting it."""
         to_tag = parse_to_tag(response) or ""
         self._send(self._msg_builder.build_ack_for_error(self._state, to_tag))
+
+    def _handle_rejection(self, response: str) -> None:
+        """Handle a final error response to the INVITE: the call is over."""
+        self._ack_error_response(response)
+        code = parse_response_code(response)
+        if code in (486, 600, 603):
+            logger.info(f"Got {code} - Busy or declined")
+            self._state.state = "BUSY"
+        else:
+            logger.warning(f"Error response: {code}")
+            self._state.state = "TERMINATED"
 
     async def _receive(self, timeout: float = 5.0) -> Optional[str]:
         """Receive a SIP response for the current call.
@@ -245,15 +269,8 @@ class SIPClient:
                     self._state.to_tag = parse_to_tag(response) or ""
                     self._state.state = "ANSWERED"
                     return True
-                elif code == 486 or code == 600:
-                    self._ack_error_response(response)
-                    logger.info(f"Got {code} - Busy")
-                    self._state.state = "BUSY"
-                    return False
                 elif code >= 400:
-                    self._ack_error_response(response)
-                    logger.warning(f"Error response: {code}")
-                    self._state.state = "TERMINATED"
+                    self._handle_rejection(response)
                     return False
 
         logger.warning("Timeout waiting for response")
@@ -272,9 +289,9 @@ class SIPClient:
 
         deadline = asyncio.get_event_loop().time() + 5.0
         got_200 = False
-        got_487 = False
+        invite_finished = False
 
-        while asyncio.get_event_loop().time() < deadline and not (got_200 and got_487):
+        while asyncio.get_event_loop().time() < deadline and not (got_200 and invite_finished):
             response = await self._receive(timeout=1.0)
             if not response:
                 continue
@@ -289,10 +306,12 @@ class SIPClient:
                 self._state.to_tag = parse_to_tag(response) or ""
                 self._state.state = "ANSWERED"
                 return False
-            elif code == 487:
+            elif code == 487 or (code >= 400 and method == "INVITE"):
+                # 487 is the normal answer. Any other error means the phone
+                # rejected the call before the CANCEL took effect.
                 self._ack_error_response(response)
-                logger.debug("Got 487 Request Terminated")
-                got_487 = True
+                logger.debug(f"Got {code}, INVITE is finished")
+                invite_finished = True
 
         self._state.state = "TERMINATED"
         return got_200
@@ -404,6 +423,14 @@ class SIPClient:
                         notify_state("ANSWERED")
                         await self._send_bye()
                         return CallResult.ANSWERED
+                    if code >= 400:
+                        self._handle_rejection(response)
+                        if self._state.state == "BUSY":
+                            return CallResult.BUSY
+                        # The phone gave up by itself, nobody answered
+                        if code in (408, 480):
+                            return CallResult.TIMEOUT
+                        return CallResult.ERROR
 
             notify_state("CANCELING")
             await self._send_cancel()

@@ -37,7 +37,7 @@ The web interface will be available at `http://localhost:8080`
 git clone https://github.com/jordiboehme/sipring.git
 cd sipring
 pip install -e .
-uvicorn sipring.main:app --host 0.0.0.0 --port 8080
+python -m sipring
 ```
 
 ## Usage

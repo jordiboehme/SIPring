@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import socket
 import tempfile
 
 import pytest
@@ -214,3 +215,108 @@ def test_active_call_started_at_is_timezone_aware():
 
     call = ActiveCall(config_id=uuid4(), client=None, task=None)
     assert call.started_at.tzinfo is not None
+
+
+@pytest.mark.parametrize(
+    "code,reason,expected",
+    [
+        (486, "Busy Here", CallResult.BUSY),
+        (600, "Busy Everywhere", CallResult.BUSY),
+        (603, "Decline", CallResult.BUSY),
+        (480, "Temporarily Unavailable", CallResult.TIMEOUT),
+        (408, "Request Timeout", CallResult.TIMEOUT),
+        (500, "Server Error", CallResult.ERROR),
+    ],
+)
+async def test_final_response_while_ringing_ends_the_ring(
+    fake_server, code, reason, expected
+):
+    """Somebody rejects the call: ACK it and stop, there is nothing to cancel."""
+
+    def handler(msg):
+        if msg.startswith("INVITE "):
+            return [
+                sip_response(msg, 180, "Ringing"),
+                sip_response(msg, code, reason, to_tag="gig1"),
+            ]
+        return []
+
+    fake_server.handler = handler
+    client = make_client(fake_server.port)
+    result = await asyncio.wait_for(client.ring(duration=5), timeout=2)
+
+    assert result == expected
+    acks = await wait_until(lambda: fake_server.requests("ACK"))
+    assert len(acks) == 1
+    assert ";tag=gig1" in acks[0]
+    assert fake_server.requests("CANCEL") == []
+
+
+async def test_decline_instead_of_ringing_is_busy(fake_server):
+    """603 as the first answer gives the same result as 603 while ringing."""
+
+    def handler(msg):
+        if msg.startswith("INVITE "):
+            return [sip_response(msg, 603, "Decline", to_tag="gig1")]
+        return []
+
+    fake_server.handler = handler
+    result = await make_client(fake_server.port).ring(duration=1)
+
+    assert result == CallResult.BUSY
+
+
+async def test_rejection_during_cancel_is_acked(fake_server):
+    """The phone rejects the call while our CANCEL is on its way."""
+
+    def handler(msg):
+        if msg.startswith("INVITE "):
+            return [sip_response(msg, 180, "Ringing")]
+        if msg.startswith("CANCEL "):
+            return [
+                sip_response(msg, 200, "OK"),
+                sip_response(msg, 486, "Busy Here", to_tag="gig1", cseq="1 INVITE"),
+            ]
+        return []
+
+    fake_server.handler = handler
+    result = await asyncio.wait_for(
+        make_client(fake_server.port).ring(duration=0.1), timeout=3
+    )
+
+    assert result == CallResult.COMPLETED
+    acks = await wait_until(lambda: fake_server.requests("ACK"))
+    assert len(acks) == 1
+    assert ";tag=gig1" in acks[0]
+
+
+async def test_two_rings_with_the_same_local_port(fake_server):
+    """A doorbell can ring two phones at once, both configs use port 5062 by default."""
+
+    def handler(msg):
+        if msg.startswith("INVITE "):
+            return [sip_response(msg, 180, "Ringing")]
+        if msg.startswith("CANCEL "):
+            return [
+                sip_response(msg, 200, "OK"),
+                sip_response(msg, 487, "Request Terminated",
+                             to_tag="gig1", cseq="1 INVITE"),
+            ]
+        return []
+
+    fake_server.handler = handler
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.bind(("0.0.0.0", 0))
+        port = s.getsockname()[1]
+
+    clients = [make_client(fake_server.port) for _ in range(2)]
+    for client in clients:
+        client.local_port = port
+    results = await asyncio.gather(*(client.ring(duration=0.3) for client in clients))
+
+    assert results == [CallResult.COMPLETED, CallResult.COMPLETED]
+    # The phone answers to the port in the Via header, so it must be the real one
+    vias = {line for msg in fake_server.requests("INVITE")
+            for line in msg.split("\r\n") if line.startswith("Via:")}
+    assert len({via.split(";")[0] for via in vias}) == 2
+    assert not any(":0;" in via for via in vias)

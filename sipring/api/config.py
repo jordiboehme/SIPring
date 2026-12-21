@@ -4,6 +4,7 @@ import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import ValidationError
 
 from ..config import get_settings
 from ..models import (
@@ -17,7 +18,7 @@ from ..models import (
 )
 from ..ring_manager import get_ring_manager
 from ..security import require_auth, get_source_user
-from ..storage import get_storage, ConfigNotFoundError, StorageError
+from ..storage import get_storage, validation_message, ConfigNotFoundError, StorageError
 
 logger = logging.getLogger(__name__)
 
@@ -126,18 +127,22 @@ async def clone_config(id_or_slug: str, request: Request):
         raise HTTPException(status_code=404, detail=f"Configuration not found: {id_or_slug}")
 
     # Create clone data with modified name and slug
-    clone_data = RingConfigCreate(
-        name=f"{config.name} (Copy)",
-        slug=f"{config.slug}-copy" if config.slug else None,
-        sip_user=config.sip_user,
-        sip_server=config.sip_server,
-        sip_port=config.sip_port,
-        caller_name=config.caller_name,
-        caller_user=config.caller_user,
-        ring_duration=config.ring_duration,
-        local_port=config.local_port,
-        enabled=config.enabled,
-    )
+    try:
+        clone_data = RingConfigCreate(
+            name=f"{config.name} (Copy)",
+            slug=f"{config.slug}-copy" if config.slug else None,
+            sip_user=config.sip_user,
+            sip_server=config.sip_server,
+            sip_port=config.sip_port,
+            caller_name=config.caller_name,
+            caller_user=config.caller_user,
+            ring_duration=config.ring_duration,
+            overlap_behavior=config.overlap_behavior,
+            local_port=config.local_port,
+            enabled=config.enabled,
+        )
+    except ValidationError as e:
+        raise HTTPException(status_code=400, detail=validation_message(e))
 
     try:
         new_config = storage.create_config(clone_data)

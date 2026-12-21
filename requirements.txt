@@ -1,7 +1,23 @@
-fastapi>=0.141.1
-uvicorn>=0.52.4
-httptools>=0.8.0
-pydantic>=2.13.5
-pydantic-settings>=2.15.0
-jinja2>=3.1.6
-python-multipart>=0.0.32
+# Direct dependencies (keep in sync with pyproject.toml)
+fastapi==0.168.4
+uvicorn==0.58.0
+httptools==0.9.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+jinja2==3.1.6
+python-multipart==0.0.37
+
+# Transitive dependencies, pinned so that image builds are reproducible
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+h11==0.16.0
+idna==3.22
+markupsafe==3.0.4
+opentelemetry-api==1.46.2
+pydantic-core==2.50.5
+python-dotenv==1.2.4
+starlette==1.11.2
+typing-extensions==4.16.0
+typing-inspection==0.4.5
