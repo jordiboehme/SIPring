@@ -11,6 +11,8 @@ from functools import wraps
 from typing import Optional
 from uuid import UUID
 
+from pydantic import ValidationError
+
 from .config import get_settings
 from .models import RingConfig, RingConfigCreate, RingConfigUpdate, RingEvent
 
@@ -25,6 +27,13 @@ class StorageError(Exception):
 class ConfigNotFoundError(StorageError):
     """Configuration not found."""
     pass
+
+
+def validation_message(error: ValidationError) -> str:
+    """One readable line for the API and the web UI."""
+    return "; ".join(
+        f"{'.'.join(str(part) for part in e['loc'])}: {e['msg']}" for e in error.errors()
+    )
 
 
 @contextmanager
@@ -220,20 +229,26 @@ class ConfigStorage:
         existing = configs[config_idx]
         update_dict = update_data.model_dump(exclude_unset=True)
 
-        # Check slug uniqueness if changing
-        if 'slug' in update_dict and update_dict['slug'] != existing.get('slug'):
-            for i, c in enumerate(configs):
-                if i != config_idx and c.get('slug') == update_dict['slug']:
-                    raise StorageError(f"Slug already exists: {update_dict['slug']}")
+        # Check the complete result before saving. One bad value in the file
+        # would make the whole list unreadable.
+        try:
+            config = self._config_from_dict({**existing, **update_dict})
+        except ValidationError as e:
+            raise StorageError(validation_message(e)) from e
 
-        existing.update(update_dict)
-        configs[config_idx] = existing
+        # Check slug uniqueness if changing
+        if 'slug' in update_dict and config.slug != existing.get('slug'):
+            for i, c in enumerate(configs):
+                if i != config_idx and c.get('slug') == config.slug:
+                    raise StorageError(f"Slug already exists: {config.slug}")
+
+        existing.update(config.model_dump(mode='json'))
         data["configs"] = configs
         self._write_data(data)
         self._invalidate_cache()
 
-        logger.info(f"Updated config: {existing['id']}")
-        return self._config_from_dict(existing)
+        logger.info(f"Updated config: {config.id}")
+        return config
 
     @_locked
     def delete_config(self, id_or_slug: str) -> None:

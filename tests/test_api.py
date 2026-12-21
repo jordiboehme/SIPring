@@ -226,3 +226,36 @@ def test_clone_keeps_the_overlap_behavior(client):
     clone = client.post(f"/api/configs/{created['id']}/clone").json()
 
     assert clone["overlap_behavior"] == "extend"
+
+
+@pytest.mark.parametrize("change", [{"sip_server": "http://192.168.1.100"}, {"name": None}])
+def test_invalid_update_is_refused_and_not_saved(client, change):
+    """A bad value must not end up in the config file, it would break every page."""
+    created = client.post("/api/configs", json={
+        "name": "Front door",
+        "sip_user": "**610",
+        "sip_server": "192.168.1.100",
+        "caller_name": "Door",
+    }).json()
+
+    response = client.put(f"/api/configs/{created['id']}", json=change)
+
+    assert response.status_code == 400
+    assert next(iter(change)) in response.json()["detail"]
+    assert client.get(f"/api/configs/{created['id']}").json() == created
+
+
+def test_clone_with_a_too_long_name_is_refused(client):
+    """The copy adds " (Copy)", which can exceed the limit of 100 characters."""
+    created = client.post("/api/configs", json={
+        "name": "x" * 100,
+        "slug": "long",
+        "sip_user": "**610",
+        "sip_server": "192.168.1.100",
+        "caller_name": "Door",
+    }).json()
+
+    response = client.post(f"/api/configs/{created['id']}/clone")
+
+    assert response.status_code == 400
+    assert "name" in response.json()["detail"]
