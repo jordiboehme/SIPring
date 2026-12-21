@@ -1,6 +1,6 @@
 # Build stage: runs on the machine that builds and compiles for the target.
 # So no emulation is needed. The linker comes with Rust, there is no C code.
-FROM --platform=$BUILDPLATFORM rust:1.99.1-slim AS builder
+FROM --platform=$BUILDPLATFORM rust:1.100.0-slim AS builder
 
 ARG TARGETARCH
 WORKDIR /src
