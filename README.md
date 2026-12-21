@@ -1,35 +1,71 @@
 # SIPring
 
+[![Tests and Docker](https://github.com/jordiboehme/SIPring/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/jordiboehme/SIPring/actions/workflows/docker-publish.yml)
+
 A Docker-based SIP phone ringing service for triggering alerts via HTTP requests. Perfect for doorbell notifications, alert systems, or any scenario where you want to ring a SIP phone programmatically.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/V7V31T6CL9)
 
-![SIPring Dashboard](docs/images/dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/dashboard-light.png">
+  <img alt="Dashboard with four ring configurations" src="docs/images/dashboard.png">
+</picture>
 
 ## Features
 
 - **Simple HTTP API** - Trigger rings with a single GET request
-- **Web Dashboard** - Manage configurations through a modern dark/light theme interface
+- **Web Dashboard** - Manage configurations in the browser, also on the phone, with a dark and a light theme
 - **Multiple Configurations** - Set up different ring profiles for various scenarios
 - **Event Log** - Track every ring with metadata, filterable by config, time range, and result
 - **Caller ID Support** - Display custom caller names on the phone
 - **Overlap Behavior** - Configure per-config behavior when triggered while already ringing (ignore, extend, or replace)
-- **Cancellation** - Stop ringing before timeout or if answered
-- **Docker Ready** - Easy deployment with Docker Compose
+- **Cancellation** - Stop the ringing with a second request. If somebody answers, SIPring hangs up
+- **Small** - The Docker image is smaller than 4 MB and runs on amd64, arm64 and armv7
 
 ## Quick Start
 
 ### Using Docker (Recommended)
 
+Save this as `docker-compose.yml`:
+
+```yaml
+services:
+  sipring:
+    image: ghcr.io/jordiboehme/sipring:latest
+    container_name: sipring
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - sipring-data:/data
+
+volumes:
+  sipring-data:
+```
+
+Then start it:
+
 ```bash
-git clone https://github.com/jordiboehme/sipring.git
-cd sipring/docker
 docker compose up -d
 ```
 
 The web interface will be available at `http://localhost:8080`
 
 > **Note**: Docker must use host networking (`network_mode: host`) for SIP UDP to work correctly.
+
+If you want to build the image yourself, clone the repository and run `docker compose up -d --build` in the `docker` directory.
+
+### Update
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+What's new is in the [releases](https://github.com/jordiboehme/SIPring/releases).
+
+### Backup
+
+All data is in the data directory (`/data` in the container): `config.json` has the configurations and `events.jsonl` the event log. Copy both files. To restore them, stop SIPring and copy them back.
 
 ### Manual Installation
 
@@ -50,10 +86,10 @@ SIPRING_DATA_DIR=./data ./target/release/sipring
 2. Click "New Configuration" to create a ring profile
 3. Enter your SIP phone details:
    - **Name**: Display name for the configuration
-   - **SIP User**: The extension/user to call (e.g., `100` or `**610`)
+   - **SIP User/Extension**: The phone to call (e.g., `100` or `**610`)
    - **SIP Server**: Your PBX/phone IP address
-   - **Caller Name**: What appears on the phone when ringing
-4. Click "Test" to verify it works
+   - **Caller Display Name**: What appears on the phone when ringing
+4. Click "Test" to ring for 3 seconds
 5. Copy the Ring URL and use it in your automation
 
 ### API
@@ -64,6 +100,9 @@ curl http://localhost:8080/ring/doorbell
 
 # Trigger with custom duration (seconds)
 curl "http://localhost:8080/ring/doorbell?duration=10"
+
+# Wait until the ring is over and get the result (for example "answered" or "busy")
+curl "http://localhost:8080/ring/doorbell?wait=true"
 
 # Cancel an active ring
 curl http://localhost:8080/ring/doorbell/cancel
@@ -93,8 +132,23 @@ curl -X PUT http://localhost:8080/api/configs/front-door \
   -H "Content-Type: application/json" \
   -d '{"ring_duration": 60}'
 
+# Copy a configuration
+curl -X POST http://localhost:8080/api/configs/front-door/clone
+
+# Test a configuration (rings for 3 seconds)
+curl -X POST http://localhost:8080/api/configs/front-door/test
+
 # Delete a configuration
 curl -X DELETE http://localhost:8080/api/configs/front-door
+```
+
+Add `-u username:password` if you use the login.
+
+### Event Log
+
+```bash
+# Rings of the last 24 hours where the phone was busy or somebody rejected the call
+curl "http://localhost:8080/api/events?hours=24&result=busy"
 ```
 
 ## Configuration Options
@@ -110,7 +164,7 @@ curl -X DELETE http://localhost:8080/api/configs/front-door
 | `sip_port`      | No       | 5060     | SIP server port                                    |
 | `caller_name`   | Yes      | -        | Caller ID display name                             |
 | `caller_user`   | No       | 107      | Caller SIP user (numeric recommended)              |
-| `ring_duration`    | No       | 30       | Maximum ring duration in seconds                              |
+| `ring_duration`    | No       | 30       | Ring duration in seconds (0.1 to 300)                         |
 | `overlap_behavior` | No       | ignore   | What to do when triggered while already ringing: `ignore`, `extend`, `replace` |
 | `local_port`       | No       | 5062     | Local UDP port for SIP                                        |
 | `enabled`          | No       | true     | Whether this config is active                                 |
@@ -131,6 +185,10 @@ curl -X DELETE http://localhost:8080/api/configs/front-door
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Reverse proxies that may set `X-Forwarded-For` and `X-Forwarded-Proto` (addresses, networks or `*`) |
 
 When basic auth is configured, the web UI and the /api endpoints require it. The /ring endpoints stay open by design so trigger devices (doorbell buttons, home automation) work without credentials.
+
+### HTTPS
+
+SIPring itself only speaks HTTP. If you want HTTPS for the web interface, put a reverse proxy like Traefik in front of it. Set `SIPRING_BASE_URL` to the external URL, so the web interface shows the right ring URLs.
 
 ## Integration Examples
 
@@ -162,13 +220,13 @@ Use an HTTP Request node with:
 
 ### Webhooks
 
-Simply use the ring URL as a webhook endpoint in any service that supports HTTP webhooks (IFTTT, Zapier, etc.)
+Use the ring URL in any service that can call a URL with GET. The service must be able to reach SIPring. Think twice before you open SIPring to the internet for a cloud service: everybody who knows a ring URL can ring your phone, because these URLs need no login.
 
 ## Tested Hardware
 
 - **Gigaset N670 IP Pro DECT** - Works without SIP authentication on LAN
 
-The service should work with any SIP phone/PBX that accepts standard SIP INVITE messages. SIP authentication is not currently implemented but can be added if needed (HTTP basic auth for the web UI and API is available via SIPRING_USERNAME/SIPRING_PASSWORD).
+The service should work with any SIP phone/PBX that accepts standard SIP INVITE messages. SIP authentication is not currently implemented but can be added if needed (the login for the web UI and the API is something else, see `SIPRING_USERNAME` and `SIPRING_PASSWORD`).
 
 ## API Documentation
 
@@ -218,6 +276,10 @@ The caller name and number are carried in the SIP From header (display name and 
 ### Running without root
 
 The container runs as root, because the data directories of older installations belong to root. If you want another user, change the owner of the data directory first and then set `user: "65532"` in your compose file.
+
+### Looking into the container
+
+The image has no shell. `docker exec` only works with `sipring healthcheck` and `sipring --version`. For more details in `docker logs`, set `SIPRING_LOG_LEVEL=DEBUG`.
 
 ### Docker networking issues
 
