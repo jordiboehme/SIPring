@@ -1,45 +1,40 @@
-# Build stage: compiles dependencies that need a toolchain on armv7 (httptools, uvloop)
-FROM python:3.13-slim AS builder
+# Build stage: runs on the machine that builds and compiles for the target.
+# So no emulation is needed. The linker comes with Rust, there is no C code.
+FROM --platform=$BUILDPLATFORM rust:1.99.1-slim AS builder
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libc-dev \
-    && rm -rf /var/lib/apt/lists/*
+ARG TARGETARCH
+WORKDIR /src
+COPY . .
+RUN case "$TARGETARCH" in \
+        amd64) target=x86_64-unknown-linux-musl ;; \
+        arm64) target=aarch64-unknown-linux-musl ;; \
+        arm) target=armv7-unknown-linux-musleabihf ;; \
+        *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && rustup target add "$target" \
+    && RUSTFLAGS="-Clinker=rust-lld" cargo build --release --locked --target "$target" \
+    && cp "target/$target/release/sipring" /sipring
 
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+# Final stage: only the program, no shell and no package manager.
+# It runs as root like the images before 0.4.0, because the data directories
+# of existing installations belong to root.
+FROM gcr.io/distroless/static-debian13
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=builder /sipring /usr/local/bin/sipring
 
-# Final stage: runtime only, no compiler toolchain
-FROM python:3.13-slim
+# Creates the data directory
+WORKDIR /data
+WORKDIR /
 
-WORKDIR /app
-
-COPY --from=builder /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
-
-# Copy application code
-COPY sipring/ sipring/
-COPY pyproject.toml .
-
-# Create data directory
-RUN mkdir -p /data
-
-# Environment variables
 ENV SIPRING_DATA_DIR=/data
 ENV SIPRING_LOG_LEVEL=INFO
 
-# Expose ports
 # 8080: HTTP API (change it with SIPRING_PORT)
 # 5062: SIP UDP (needs host networking or proper port mapping)
 EXPOSE 8080
 EXPOSE 5062/udp
 
-# Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import os, urllib.request; urllib.request.urlopen('http://localhost:' + os.environ.get('SIPRING_PORT', '8080') + '/health')"
+    CMD ["/usr/local/bin/sipring", "healthcheck"]
 
-# Run the application
-CMD ["python", "-m", "sipring"]
+ENTRYPOINT ["/usr/local/bin/sipring"]

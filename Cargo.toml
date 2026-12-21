@@ -1,0 +1,37 @@
+[package]
+name = "sipring"
+version = "0.4.0"
+edition = "2024"
+rust-version = "1.99"
+description = "SIP phone ringing service for triggering alerts via HTTP"
+license = "MIT"
+repository = "https://github.com/jordiboehme/SIPring"
+publish = false
+
+[dependencies]
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+base64 = "=0.23.1"
+jiff = { version = "=1.1.1", default-features = false, features = ["std"] }
+minijinja = { version = "=3.1.0", features = ["serde"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+serde_urlencoded = "=0.7.1"
+subtle = "=2.6.1"
+tokio = { version = "=1.55.0", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "=0.1.45"
+tracing-subscriber = { version = "=0.3.24", default-features = false, features = ["fmt"] }
+unicode-normalization = "=0.1.26"
+uuid = { version = "=1.29.3", features = ["serde", "v4"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

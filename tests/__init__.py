@@ -1,1 +1,0 @@
-"""SIPring tests."""
