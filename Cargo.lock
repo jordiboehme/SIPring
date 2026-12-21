@@ -538,7 +538,7 @@ dependencies = [
 
 [[package]]
 name = "sipring"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "axum",
  "base64",

@@ -459,6 +459,8 @@ async fn pages_render_and_escape() {
         ("/events", "No events found"),
         ("/config/new", "Create Ring Configuration"),
         ("/config/evil", id),
+        ("/config/evil", "30 seconds"),
+        ("/", "data-active-message>0 rings currently active"),
         ("/config/evil/edit", r#"<option value="extend" selected>"#),
         ("/about", concat!("Version ", env!("CARGO_PKG_VERSION"))),
         ("/docs", "/openapi.json"),
@@ -477,7 +479,15 @@ async fn pages_render_and_escape() {
     for (path, kind) in [
         ("/static/css/main.css", "text/css; charset=utf-8"),
         ("/static/js/main.js", "text/javascript; charset=utf-8"),
-        ("/static/fonts/inter-variable.woff2", "font/woff2"),
+        (
+            "/static/fonts/atkinson-hyperlegible-next-latin.woff2",
+            "font/woff2",
+        ),
+        (
+            "/static/fonts/atkinson-hyperlegible-next-latin-ext.woff2",
+            "font/woff2",
+        ),
+        ("/static/fonts/OFL.txt", "text/plain; charset=utf-8"),
         ("/static/icons/icons.svg", "image/svg+xml"),
     ] {
         let file = app.get(path).await;

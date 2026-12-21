@@ -44,6 +44,7 @@ static TEMPLATES: LazyLock<Environment<'static>> = LazyLock::new(|| {
             .map(|t| t.replace('T', " "))
             .unwrap_or_default()
     });
+    env.add_filter("seconds", |seconds: f64| seconds.to_string());
     env.add_filter("badge", |result: String| match result.as_str() {
         "completed" => "badge-success",
         "error" => "badge-error",
@@ -151,11 +152,10 @@ pub async fn config_detail(
 ) -> Page {
     let config = find(&app, &id)?;
     let (ring_url, cancel_url) = caller.ring_urls(&app, &config);
-    let ring_state = app.rings.get(config.id).map(|call| call.state());
-    let is_ringing = ring_state.is_some();
+    let is_ringing = app.rings.get(config.id).is_some();
     render(
         "config_detail.html",
-        context! { config => Value::from(Serde(&config)), ring_url, cancel_url, is_ringing, ring_state },
+        context! { config => Value::from(Serde(&config)), ring_url, cancel_url, is_ringing },
     )
 }
 
@@ -196,9 +196,17 @@ pub async fn static_file(Path(path): Path<String>, headers: HeaderMap) -> Respon
             "text/javascript; charset=utf-8",
             include_bytes!("../static/js/main.js"),
         ),
-        "fonts/inter-variable.woff2" => (
+        "fonts/atkinson-hyperlegible-next-latin.woff2" => (
             "font/woff2",
-            include_bytes!("../static/fonts/inter-variable.woff2"),
+            include_bytes!("../static/fonts/atkinson-hyperlegible-next-latin.woff2"),
+        ),
+        "fonts/atkinson-hyperlegible-next-latin-ext.woff2" => (
+            "font/woff2",
+            include_bytes!("../static/fonts/atkinson-hyperlegible-next-latin-ext.woff2"),
+        ),
+        "fonts/OFL.txt" => (
+            "text/plain; charset=utf-8",
+            include_bytes!("../static/fonts/OFL.txt"),
         ),
         "icons/icons.svg" => ("image/svg+xml", include_bytes!("../static/icons/icons.svg")),
         _ => return ApiError::new(StatusCode::NOT_FOUND, "Not Found").into_response(),

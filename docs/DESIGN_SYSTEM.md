@@ -8,9 +8,9 @@ This design system provides:
 
 - **Dark and light themes** with automatic system preference detection
 - **Theme persistence** via localStorage
-- **Signature blue accent** (#006FFF) for primary actions
+- **Signature blue accent** (#0068F0) for primary actions
 - **Left sidebar navigation** that expands on hover
-- **Clean typography** using Inter font
+- **Clean typography** using Atkinson Hyperlegible Next, self-hosted
 - **Consistent spacing** and component styling
 - **Mobile responsive** with overlay sidebar
 
@@ -26,7 +26,8 @@ Copy the following files to your project:
 your-project/
 ├── static/
 │   ├── css/
-│   │   └── main.css          # All styles (~1400 lines)
+│   │   └── main.css          # All styles
+│   ├── fonts/                # Self-hosted font and its license
 │   └── js/
 │       └── main.js           # JavaScript utilities
 └── templates/
@@ -57,12 +58,7 @@ your-project/
 In your HTML `<head>`:
 
 ```html
-<!-- Google Fonts - Inter -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-<!-- Main CSS -->
+<!-- Main CSS (loads the font from /static/fonts) -->
 <link rel="stylesheet" href="/static/css/main.css">
 
 <!-- CRITICAL: Prevent theme flash - must be BEFORE CSS loads -->
@@ -227,15 +223,17 @@ Then reference with just the hash:
 | `--bg-elevated` | `#2E3047` | Hover states, elevated surfaces |
 | `--bg-input` | `#1A1C28` | Input field backgrounds |
 | `--sidebar-bg` | `#16171F` | Sidebar background (darker) |
-| `--accent` | `#006FFF` | Primary buttons, links, focus rings |
-| `--accent-hover` | `#0080FF` | Hover state for accent |
+| `--accent` | `#0068F0` | Fill of primary buttons (white text on it) |
+| `--accent-hover` | `#005AD6` | Hover state for accent |
+| `--accent-text` | `#7DB2FF` | Links, active items, blue text and icons, focus rings |
 | `--accent-muted` | `rgba(0,111,255,0.15)` | Subtle backgrounds |
 | `--text-primary` | `#FFFFFF` | Headings, primary content |
-| `--text-secondary` | `#BABEC6` | Body text, descriptions |
-| `--text-muted` | `#80828A` | Labels, hints, disabled text |
+| `--text-secondary` | `#C3C7CF` | Body text, descriptions |
+| `--text-muted` | `#A2A5B1` | Labels, hints, disabled text |
 | `--success` | `#00CA8B` | Success states, enabled |
-| `--warning` | `#F39C12` | Warning states |
-| `--error` | `#F5174F` | Error states, destructive actions |
+| `--warning` | `#F5A623` | Warning states |
+| `--error` | `#FF8099` | Text, icons and borders of errors and destructive actions |
+| `--error-fill` | `#D30F41` | Red background with white text |
 | `--border` | `#383A4F` | Card borders, input borders |
 | `--border-light` | `#2E3047` | Subtle dividers |
 | `--divider` | `rgba(255,255,255,0.08)` | Section dividers |
@@ -247,16 +245,20 @@ Activated by setting `data-theme="light"` on `<html>`:
 | Token | Light Value |
 |-------|-------------|
 | `--bg-primary` | `#F5F6FA` |
-| `--bg-secondary` | `#FFFFFF` |
+| `--bg-secondary` | `#F5F6FA` |
 | `--bg-card` | `#FFFFFF` |
 | `--bg-elevated` | `#F0F1F5` |
 | `--bg-input` | `#FFFFFF` |
 | `--sidebar-bg` | `#FAFBFC` |
 | `--accent` | `#0059CC` |
-| `--accent-hover` | `#0066E6` |
+| `--accent-hover` | `#004CAF` |
+| `--accent-text` | `#0055C4` |
 | `--text-primary` | `#1A1C28` |
-| `--text-secondary` | `#5A5E6B` |
-| `--text-muted` | `#8A8E99` |
+| `--text-secondary` | `#4E525E` |
+| `--text-muted` | `#626673` |
+| `--success` | `#00704D` |
+| `--warning` | `#8A5300` |
+| `--error` | `#B80E3A` |
 | `--border` | `#E0E2E9` |
 | `--border-light` | `#ECEDF2` |
 | `--divider` | `rgba(0,0,0,0.06)` |
@@ -268,33 +270,37 @@ Activated by setting `data-theme="light"` on `<html>`:
 ### Font Family
 
 ```css
---font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
---font-mono: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+--font-family: 'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+--font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Roboto Mono', monospace;
 ```
 
 ### Font Sizes
 
 | Token | Size | Usage |
 |-------|------|-------|
-| `--text-xs` | 11px | Labels, hints |
-| `--text-sm` | 12px | Small text, badges |
+| `--text-xs` | 12px | Labels, hints |
+| `--text-sm` | 13px | Small text, badges |
 | `--text-base` | 14px | Body text |
 | `--text-md` | 16px | Card titles |
 | `--text-lg` | 18px | Section headers |
 | `--text-xl` | 24px | Page titles |
 | `--text-2xl` | 32px | Large headings |
-| `--text-metric` | 48px | Dashboard metrics |
+| `--text-metric` | 36px | Dashboard metrics |
 
-### Label Style (Uppercase)
+### Labels and Section Titles
 
-Used for form labels, table headers, section titles:
+Section titles are `h2` elements and stand out from the labels below them. Nothing is set in uppercase.
 
 ```css
-font-size: var(--text-xs);
+/* Section title */
+font-size: var(--text-base);
 font-weight: 600;
-text-transform: uppercase;
-letter-spacing: 0.05em;
-color: var(--text-muted);
+color: var(--text-primary);
+
+/* Form label, table header, property label */
+font-size: var(--text-xs);
+font-weight: 500;
+color: var(--text-muted); /* form labels: --text-secondary */
 ```
 
 ---
@@ -397,9 +403,6 @@ color: var(--text-muted);
 <!-- Secondary (ghost/outline) -->
 <button class="btn btn-secondary">Cancel</button>
 
-<!-- Success (green) -->
-<button class="btn btn-success">Save</button>
-
 <!-- Danger (red outline, fills on hover) -->
 <button class="btn btn-danger">Delete</button>
 
@@ -422,7 +425,7 @@ color: var(--text-muted);
 <div class="card">
     <div class="card-header">
         <div class="card-header-left">
-            <span class="card-title">Card Title</span>
+            <h2 class="card-title">Card Title</h2>
             <span class="badge badge-success">Active</span>
         </div>
         <div class="card-actions">
@@ -452,7 +455,7 @@ color: var(--text-muted);
 
 ```html
 <div class="form-section">
-    <div class="form-section-title">Section Title</div>
+    <h2 class="form-section-title">Section Title</h2>
     <div class="form-row">
         <div class="form-group">
             <label class="form-label form-label-required">Field Name</label>
@@ -480,6 +483,7 @@ color: var(--text-muted);
 <span class="badge badge-warning">Disabled</span>
 <span class="badge badge-error">Error</span>
 <span class="badge badge-info">Active</span>
+<span class="badge badge-neutral">Type</span>
 ```
 
 ### Status Dots
@@ -500,7 +504,7 @@ color: var(--text-muted);
 ```html
 <div class="code-box">
     <code>https://example.com/api/endpoint</code>
-    <button class="btn-copy" onclick="copyToClipboard('https://example.com/api/endpoint', this)">
+    <button class="btn-copy" data-action="copy" data-copy-text="https://example.com/api/endpoint" aria-label="Copy URL">
         <svg><use href="#icon-copy"></use></svg>
     </button>
 </div>
@@ -594,14 +598,14 @@ color: var(--text-muted);
 ### Theme Toggle
 
 ```html
-<div class="theme-toggle" onclick="toggleTheme()" role="button" tabindex="0" aria-label="Toggle theme">
-    <div class="theme-toggle-icons">
+<button type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
+    <span class="theme-toggle-icons">
         <svg class="icon-sun"><use href="#icon-sun"></use></svg>
         <svg class="icon-moon"><use href="#icon-moon"></use></svg>
-    </div>
-    <div class="theme-toggle-track"></div>
+    </span>
+    <span class="theme-toggle-track"></span>
     <span class="theme-toggle-label">Dark Mode</span>
-</div>
+</button>
 ```
 
 ### Action Bar (Detail Pages)
@@ -644,7 +648,8 @@ showToast('Custom duration', 'success', 5000); // 5 seconds
 
 ```javascript
 copyToClipboard('text to copy', buttonElement);
-// Shows a toast notification and temporarily changes button icon to checkmark
+// Shows a toast notification and temporarily changes button icon to checkmark.
+// Also works on plain HTTP, where browsers don't offer navigator.clipboard.
 ```
 
 ### Keyboard Shortcuts (Customizable)
@@ -755,7 +760,8 @@ The design system uses a mobile-first approach with one primary breakpoint at 76
 ```
 static/
 ├── css/
-│   └── main.css          # All styles (~1400 lines)
+│   └── main.css          # All styles
+├── fonts/                # Self-hosted font and its license
 └── js/
     └── main.js           # Theme, toasts, clipboard, sidebar toggle
 
@@ -775,7 +781,7 @@ templates/
 6. [ ] Update app name in sidebar
 7. [ ] Update navigation items
 8. [ ] Add/remove icons from SVG sprite as needed
-9. [ ] Include Google Fonts (Inter) in head
+9. [ ] Copy `static/fonts` with its license
 10. [ ] Test theme toggle works
 11. [ ] Test mobile responsive behavior
 12. [ ] Verify no theme flash on page load

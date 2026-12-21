@@ -29,7 +29,6 @@
 
     function setTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme);
-        setStoredTheme(theme);
 
         // Update toggle label if it exists
         const label = document.querySelector('.theme-toggle-label');
@@ -42,6 +41,7 @@
         const current = document.documentElement.getAttribute('data-theme') || 'dark';
         const newTheme = current === 'light' ? 'dark' : 'light';
         setTheme(newTheme);
+        setStoredTheme(newTheme);
     }
 
     // Apply theme immediately on load (before DOM ready) to prevent flash
@@ -63,9 +63,10 @@
 
     const toastContainer = document.createElement('div');
     toastContainer.className = 'toast-container';
+    toastContainer.setAttribute('role', 'status');
     document.body.appendChild(toastContainer);
 
-    function showToast(message, type = 'success', duration = 3000) {
+    function showToast(message, type = 'success', duration = type === 'error' ? 6000 : 3000) {
         const toast = document.createElement('div');
         toast.className = `toast toast-${type}`;
 
@@ -97,22 +98,28 @@
     const sidebarToggle = document.querySelector('.sidebar-toggle');
     const sidebarOverlay = document.querySelector('.sidebar-overlay');
 
+    function setMobileMenu(open) {
+        sidebar.classList.toggle('mobile-open', open);
+        sidebarToggle.setAttribute('aria-expanded', open);
+    }
+
     if (sidebarToggle && sidebar) {
         sidebarToggle.addEventListener('click', () => {
-            sidebar.classList.toggle('mobile-open');
+            setMobileMenu(!sidebar.classList.contains('mobile-open'));
         });
     }
 
     if (sidebarOverlay && sidebar) {
         sidebarOverlay.addEventListener('click', () => {
-            sidebar.classList.remove('mobile-open');
+            setMobileMenu(false);
         });
     }
 
     // Close sidebar on escape key
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && sidebar && sidebar.classList.contains('mobile-open')) {
-            sidebar.classList.remove('mobile-open');
+            setMobileMenu(false);
+            sidebarToggle.focus();
         }
     });
 
@@ -120,8 +127,27 @@
     // Copy to Clipboard
     // ==========================================================================
 
+    // Browsers offer navigator.clipboard only on HTTPS and localhost,
+    // but SIPring mostly runs on plain HTTP in the local network.
+    async function writeClipboard(text) {
+        if (navigator.clipboard) {
+            return navigator.clipboard.writeText(text);
+        }
+        const focused = document.activeElement;
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.className = 'sr-only';
+        document.body.appendChild(area);
+        area.select();
+        const copied = document.execCommand('copy');
+        area.remove();
+        if (focused) focused.focus();
+        if (!copied) throw new Error('Copy was refused');
+    }
+
     function copyToClipboard(text, button) {
-        navigator.clipboard.writeText(text).then(() => {
+        if (button.classList.contains('copied')) return;
+        writeClipboard(text).then(() => {
             const originalHtml = button.innerHTML;
             button.innerHTML = '<svg><use href="#icon-check"></use></svg>';
             button.classList.add('copied');
@@ -144,7 +170,7 @@
 
     async function triggerRing(url, button) {
         const originalHtml = button.innerHTML;
-        button.innerHTML = '<svg class="spin"><use href="#icon-bell"></use></svg> Ringing...';
+        button.innerHTML = '<svg><use href="#icon-bell"></use></svg> Ringing...';
         button.disabled = true;
 
         try {
@@ -175,7 +201,7 @@
 
     async function testRing(configId, button) {
         const originalHtml = button.innerHTML;
-        button.innerHTML = '<svg class="spin"><use href="#icon-test"></use></svg> Testing...';
+        button.innerHTML = '<svg><use href="#icon-test"></use></svg> Testing...';
         button.disabled = true;
 
         try {
@@ -293,7 +319,13 @@
             if (cancelBtn) cancelBtn.hidden = !ringing;
         });
         const counter = document.querySelector('[data-active-count]');
-        if (counter) counter.textContent = Object.keys(active).length;
+        const count = Object.keys(active).length;
+        if (counter) counter.textContent = count;
+        document.querySelectorAll('[data-active-only]').forEach(el => {
+            el.hidden = count === 0;
+        });
+        const message = document.querySelector('[data-active-message]');
+        if (message) message.textContent = `${count} ring${count === 1 ? '' : 's'} currently active`;
     }
 
     async function refreshActiveRings() {
@@ -319,6 +351,38 @@
 
     const configForm = document.getElementById('configForm');
 
+    function clearFieldErrors(form) {
+        form.querySelectorAll('.form-error').forEach(el => el.remove());
+        form.querySelectorAll('[aria-invalid]').forEach(el => {
+            el.removeAttribute('aria-invalid');
+            el.removeAttribute('aria-describedby');
+        });
+    }
+
+    // Shows each message below its field. Returns the messages without a field.
+    function showFieldErrors(form, details) {
+        const rest = [];
+        let first = null;
+        details.forEach(({ loc, msg }) => {
+            const name = loc[loc.length - 1];
+            const field = form.querySelector(`.form-control[name="${CSS.escape(name)}"]`);
+            if (!field) {
+                rest.push(`${name}: ${msg}`);
+                return;
+            }
+            const error = document.createElement('div');
+            error.className = 'form-error';
+            error.id = `${name}-error`;
+            error.textContent = msg;
+            field.setAttribute('aria-invalid', 'true');
+            field.setAttribute('aria-describedby', error.id);
+            field.after(error);
+            first = first || field;
+        });
+        if (first) first.focus();
+        return rest;
+    }
+
     if (configForm) {
         configForm.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -329,6 +393,7 @@
 
             submitBtn.disabled = true;
             submitBtn.innerHTML = 'Saving...';
+            clearFieldErrors(form);
 
             const data = {
                 name: form.name.value,
@@ -360,10 +425,12 @@
                     window.location.href = '/';
                 } else {
                     const error = await response.json();
-                    const detail = Array.isArray(error.detail)
-                        ? error.detail.map(d => `${d.loc[d.loc.length - 1]}: ${d.msg}`).join(', ')
-                        : error.detail;
-                    showToast(detail || 'Failed to save configuration', 'error');
+                    if (Array.isArray(error.detail)) {
+                        const rest = showFieldErrors(form, error.detail);
+                        if (rest.length) showToast(rest.join(', '), 'error');
+                    } else {
+                        showToast(error.detail || 'Failed to save configuration', 'error');
+                    }
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = originalHtml;
                 }

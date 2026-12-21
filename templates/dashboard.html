@@ -27,21 +27,17 @@
         <div class="stat-label">Active Rings</div>
         <div class="stat-value has-pulse">
             <span data-active-count>{{ active_count }}</span>
-            {% if active_count > 0 %}
-            <span class="status-dot status-dot-success pulse"></span>
-            {% endif %}
+            <span class="status-dot status-dot-success pulse" data-active-only {% if active_count == 0 %}hidden{% endif %}></span>
         </div>
     </div>
 </div>
 
-{% if active_count > 0 %}
-<div class="alert alert-info">
+<div class="alert alert-info" data-active-only {% if active_count == 0 %}hidden{% endif %}>
     <svg><use href="#icon-bell"></use></svg>
     <div class="alert-content">
-        <div class="alert-message">{{ active_count }} ring{% if active_count > 1 %}s{% endif %} currently active</div>
+        <div class="alert-message" data-active-message>{{ active_count }} ring{% if active_count != 1 %}s{% endif %} currently active</div>
     </div>
 </div>
-{% endif %}
 
 {% if configs %}
 <!-- Config Cards Grid -->
@@ -50,7 +46,7 @@
     <div class="card" data-config-card data-config-id="{{ item.config.id }}">
         <div class="card-header">
             <div class="card-header-left">
-                <span class="card-title">{{ item.config.name }}</span>
+                <h2 class="card-title">{{ item.config.name }}</h2>
                 <span class="badge badge-info" data-ring-badge {% if not item.is_ringing %}hidden{% endif %}>
                     <span class="status-dot status-dot-info pulse"></span>
                     Ringing
@@ -99,7 +95,7 @@
                 </div>
                 <div class="config-info-row">
                     <span class="config-info-label">Duration:</span>
-                    <span>{{ item.config.ring_duration }}s</span>
+                    <span>{{ item.config.ring_duration|seconds }}s</span>
                 </div>
             </div>
 
@@ -107,7 +103,7 @@
                 <div class="url-label">Ring URL</div>
                 <div class="code-box">
                     <code>{{ item.ring_url }}</code>
-                    <button class="btn-copy" data-action="copy" data-copy-text="{{ item.ring_url }}" title="Copy URL">
+                    <button class="btn-copy" data-action="copy" data-copy-text="{{ item.ring_url }}" title="Copy URL" aria-label="Copy URL">
                         <svg><use href="#icon-copy"></use></svg>
                     </button>
                 </div>
